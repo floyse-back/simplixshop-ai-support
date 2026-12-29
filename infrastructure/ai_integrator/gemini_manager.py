@@ -1,12 +1,12 @@
-from typing import Union, List
+from typing import List, Optional, Union
 
-from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel
 
-from infrastructure.database.models.users_models import UsersContext
 from shared.config.config import GEMINI_API_KEY
 from shared.interfaces.ia_manager import IAIManager
+from shared.interfaces.models import UsersContextDTO
 
 
 class GeminiManager(IAIManager):
@@ -30,12 +30,39 @@ class GeminiManager(IAIManager):
             ) for model in models
         ]
 
-    async def create_message(self,prompt:str,output_model:BaseModel,context:UsersContext):
+    async def create_message(
+        self,
+        prompt: str,
+        output_model: type[BaseModel],
+        system_prompt: str,
+        context: UsersContextDTO,
+    ) -> BaseModel:
         structured_llm = self.llm_primary.with_structured_output(output_model)
-        print("Тут починаємо!!!")
+        chat_history = context.chat_history if isinstance(context.chat_history, list) else None
+
         response = await structured_llm.ainvoke([
-            SystemMessage(content="Відповідай користувачу будь ласка!!!"),
+            SystemMessage(content=system_prompt),
+            *self.__dto_chat_history(chat_history=chat_history),
             HumanMessage(content=prompt)]
         )
-        print(f"Відповідь від АІ {response}")
         return response
+
+    def __dto_chat_history(
+        self,
+        chat_history: Optional[List[dict]],
+    ) -> List[Union[AIMessage, HumanMessage]]:
+        if chat_history is None:
+            return []
+        messages: List[Union[AIMessage, HumanMessage]] = []
+        for item in chat_history:
+            if not isinstance(item, dict):
+                continue
+            role = item.get("role")
+            content = item.get("message")
+            if not isinstance(content, str):
+                continue
+            if role == "AI":
+                messages.append(AIMessage(content=content))
+            elif role == "user":
+                messages.append(HumanMessage(content=content))
+        return messages

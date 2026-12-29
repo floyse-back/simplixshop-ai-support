@@ -10,7 +10,7 @@ class IUsersRepository(ABC):
         pass
 
     @abstractmethod
-    async def update_user_context(self, session,context:UsersContextDTO):
+    async def update_user_context(self, session, context: UsersContextDTO) -> None:
         pass
 
     @abstractmethod
