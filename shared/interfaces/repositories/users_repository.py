@@ -14,5 +14,14 @@ class IUsersRepository(ABC):
         pass
 
     @abstractmethod
+    async def update_username(
+        self,
+        session,
+        user_id: int,
+        username: Optional[str],
+    ) -> None:
+        pass
+
+    @abstractmethod
     async def get_user(self,session,user_id:int,is_context:bool) -> Optional[UsersDTO]:
         pass

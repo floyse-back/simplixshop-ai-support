@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from core.dto.rag_models import KnowledgeChunkDTO
+from infrastructure.exceptions import DataStoreError
 from infrastructure.database.models.knowledge_models import KnowledgeChunk
 from shared.interfaces.repositories.knowledge_repository import IKnowledgeRepository
 
@@ -27,7 +28,10 @@ class KnowledgeRepository(IKnowledgeRepository):
                 "embedding": stmt.excluded.embedding
             }
         )
-        await session.execute(stmt)
+        try:
+            await session.execute(stmt)
+        except Exception as error:
+            raise DataStoreError("Failed to store a knowledge chunk") from error
 
     async def search_similar(
         self, session, query_embedding: List[float], limit: int
@@ -38,9 +42,11 @@ class KnowledgeRepository(IKnowledgeRepository):
             .limit(limit)
         )
 
-        result = await session.execute(stmt)
-
-        return [
-            KnowledgeChunkDTO(title=chunk.title, content=chunk.content)
-            for chunk in result.scalars().all()
-        ]
+        try:
+            result = await session.execute(stmt)
+            return [
+                KnowledgeChunkDTO(title=chunk.title, content=chunk.content)
+                for chunk in result.scalars().all()
+            ]
+        except Exception as error:
+            raise DataStoreError("Failed to search the knowledge base") from error

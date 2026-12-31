@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Union, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class UsersContextDTO(BaseModel):
@@ -28,8 +28,24 @@ class UsersDTO(BaseModel):
         from_attributes = True
 
 class UserMessageOutput(BaseModel):
-    message:str = Field(description="This Field need to send answer user")
-    summary:str = Field(description="You need create summary user from next model it`s you summary about user")
+    messages: list[str] = Field(
+        min_length=1,
+        description="Ordered Telegram message segments to send to the customer",
+    )
+    summary: str = Field(
+        description="A concise summary of the customer's conversation",
+    )
+    transfer_to_manager: bool = Field(
+        description="Whether a human manager must take over this conversation",
+    )
+
+    @field_validator("messages")
+    @classmethod
+    def require_nonempty_messages(cls, messages: list[str]) -> list[str]:
+        normalized = [message.strip() for message in messages]
+        if any(not message for message in normalized):
+            raise ValueError("AI response message segments cannot be empty")
+        return normalized
 
     class Config:
         from_attributes = True

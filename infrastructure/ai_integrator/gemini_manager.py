@@ -5,6 +5,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel
 
 from shared.config.config import GEMINI_API_KEY
+from infrastructure.exceptions import AIProviderError
 from shared.interfaces.ia_manager import IAIManager
 from shared.interfaces.models import UsersContextDTO
 
@@ -37,14 +38,22 @@ class GeminiManager(IAIManager):
         system_prompt: str,
         context: UsersContextDTO,
     ) -> BaseModel:
-        structured_llm = self.llm_primary.with_structured_output(output_model)
-        chat_history = context.chat_history if isinstance(context.chat_history, list) else None
-
-        response = await structured_llm.ainvoke([
-            SystemMessage(content=system_prompt),
-            *self.__dto_chat_history(chat_history=chat_history),
-            HumanMessage(content=prompt)]
-        )
+        try:
+            structured_llm = self.llm_primary.with_structured_output(output_model)
+            chat_history = (
+                context.chat_history
+                if isinstance(context.chat_history, list)
+                else None
+            )
+            response = await structured_llm.ainvoke(
+                [
+                    SystemMessage(content=system_prompt),
+                    *self.__dto_chat_history(chat_history=chat_history),
+                    HumanMessage(content=prompt),
+                ]
+            )
+        except Exception as error:
+            raise AIProviderError("Failed to generate a structured AI response") from error
         return response
 
     def __dto_chat_history(
